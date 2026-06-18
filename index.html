@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GH-200 · Practice Run</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --ink:#0e1320; --surface:#161b2e; --surface-2:#1d2440; --line:#2a3354;
+    --text:#e6edf3; --muted:#8b96a8; --faint:#5c6680;
+    --pass:#3fb950; --fail:#f85149; --warn:#d29922; --accent:#7c8cff;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--ink); color:var(--text);
+    font-family:"Inter",system-ui,sans-serif; line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+  h1,h2,h3{font-family:"Space Grotesk",sans-serif; margin:0; line-height:1.15}
+  button{font-family:inherit; cursor:pointer; border:none}
+  a{color:var(--accent)}
+
+  .wrap{max-width:860px; margin:0 auto; padding:0 18px 64px}
+
+  /* run header */
+  .runbar{
+    border-bottom:1px solid var(--line); background:rgba(14,19,32,.85);
+    backdrop-filter:blur(6px); position:sticky; top:0; z-index:20;
+  }
+  .runbar-inner{max-width:860px; margin:0 auto; padding:14px 18px; display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+  .runbar .dot{width:11px; height:11px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 4px rgba(124,140,255,.15)}
+  .runbar h1{font-size:17px; letter-spacing:.3px}
+  .runbar .sub{color:var(--muted); font-size:12.5px}
+  .runbar .spacer{flex:1}
+  .navbtn{background:transparent; color:var(--muted); padding:7px 12px; border-radius:9px; font-size:13px; font-weight:500; border:1px solid transparent}
+  .navbtn:hover{color:var(--text); background:var(--surface)}
+  .navbtn.active{color:var(--text); background:var(--surface); border-color:var(--line)}
+
+  .card{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:22px}
+  .card + .card{margin-top:16px}
+  section{display:none; animation:fade .25s ease}
+  section.show{display:block}
+  @keyframes fade{from{opacity:0; transform:translateY(4px)}to{opacity:1; transform:none}}
+
+  .eyebrow{font-family:"JetBrains Mono",monospace; font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--faint); margin-bottom:8px}
+  .lead{color:var(--muted); font-size:14px; margin-top:6px}
+
+  /* config */
+  .field{margin-top:22px}
+  .field > label{display:block; font-weight:600; font-size:14px; margin-bottom:10px}
+  .seg{display:inline-flex; background:var(--surface-2); border:1px solid var(--line); border-radius:11px; padding:4px; gap:4px}
+  .seg button{background:transparent; color:var(--muted); padding:9px 16px; border-radius:8px; font-size:13.5px; font-weight:600}
+  .seg button.on{background:var(--accent); color:#0b1020}
+  .chips{display:flex; flex-wrap:wrap; gap:9px}
+  .chip{display:flex; align-items:center; gap:8px; background:var(--surface-2); border:1px solid var(--line); padding:9px 13px; border-radius:10px; font-size:13px; cursor:pointer; user-select:none}
+  .chip input{accent-color:var(--accent); width:15px; height:15px}
+  .chip.dom{position:relative}
+  .row{display:flex; gap:18px; flex-wrap:wrap}
+  .row .field{flex:1; min-width:200px}
+  input[type=number]{background:var(--surface-2); border:1px solid var(--line); color:var(--text); border-radius:9px; padding:10px 12px; font-size:14px; width:110px; font-family:"JetBrains Mono",monospace}
+  input[type=range]{width:100%; accent-color:var(--accent)}
+  .rangeval{font-family:"JetBrains Mono",monospace; color:var(--accent); font-size:13px}
+
+  .cta{background:var(--pass); color:#06210d; font-weight:700; padding:14px 22px; border-radius:11px; font-size:15px; width:100%; margin-top:26px; letter-spacing:.2px}
+  .cta:hover{filter:brightness(1.07)}
+  .cta:disabled{background:var(--surface-2); color:var(--faint); cursor:not-allowed}
+  .ghost{background:transparent; border:1px solid var(--line); color:var(--text); padding:12px 18px; border-radius:10px; font-weight:600; font-size:14px}
+  .ghost:hover{background:var(--surface-2)}
+
+  /* quiz */
+  .qhead{display:flex; align-items:center; gap:14px; margin-bottom:18px; flex-wrap:wrap}
+  .qhead .progress{flex:1; min-width:140px; height:6px; background:var(--surface-2); border-radius:5px; overflow:hidden}
+  .qhead .progress > i{display:block; height:100%; background:var(--accent); transition:width .3s ease}
+  .badge{font-family:"JetBrains Mono",monospace; font-size:11px; padding:4px 9px; border-radius:7px; border:1px solid var(--line); color:var(--muted); white-space:nowrap}
+  .timer{font-family:"JetBrains Mono",monospace; font-size:14px; color:var(--warn); font-weight:500}
+  .timer.danger{color:var(--fail)}
+  .qtext{font-size:17px; font-weight:500; margin:6px 0 4px; font-family:"Space Grotesk",sans-serif}
+  pre.code{background:#0a0e1a; border:1px solid var(--line); border-radius:10px; padding:14px 16px; overflow:auto; margin:14px 0; font-family:"JetBrains Mono",monospace; font-size:13px; color:#cdd6f4; line-height:1.55}
+  .opts{margin-top:16px; display:flex; flex-direction:column; gap:10px}
+  .opt{display:flex; align-items:flex-start; gap:12px; background:var(--surface-2); border:1px solid var(--line); border-radius:11px; padding:13px 15px; cursor:pointer; transition:border-color .15s, background .15s}
+  .opt:hover{border-color:var(--faint)}
+  .opt .mark{width:20px; height:20px; border-radius:6px; border:2px solid var(--faint); flex-shrink:0; margin-top:1px; display:grid; place-items:center; font-size:12px; color:transparent}
+  .opt.radio .mark{border-radius:50%}
+  .opt.sel{border-color:var(--accent); background:rgba(124,140,255,.08)}
+  .opt.sel .mark{border-color:var(--accent); background:var(--accent); color:#0b1020}
+  .opt.correct{border-color:var(--pass); background:rgba(63,185,80,.1)}
+  .opt.correct .mark{border-color:var(--pass); background:var(--pass); color:#06210d}
+  .opt.wrong{border-color:var(--fail); background:rgba(248,81,73,.1)}
+  .opt.wrong .mark{border-color:var(--fail); background:var(--fail); color:#2a0a08}
+  .opt.locked{cursor:default}
+  .opt-txt{font-size:14.5px; padding-top:1px}
+
+  .explain{margin-top:16px; border-left:3px solid var(--accent); background:var(--surface-2); border-radius:0 10px 10px 0; padding:14px 16px; font-size:14px}
+  .explain.ok{border-color:var(--pass)} .explain.no{border-color:var(--fail)}
+  .explain .verdict{font-weight:700; font-family:"Space Grotesk",sans-serif; margin-bottom:6px; display:flex; align-items:center; gap:8px}
+  .explain a{font-size:13px; display:inline-block; margin-top:8px}
+  .multi-hint{font-size:12px; color:var(--faint); margin-top:8px; font-family:"JetBrains Mono",monospace}
+
+  .qfoot{display:flex; gap:12px; margin-top:22px; align-items:center}
+  .qfoot .spacer{flex:1}
+
+  /* navigator grid */
+  .navgrid{display:flex; flex-wrap:wrap; gap:7px; margin-top:18px}
+  .navgrid button{width:34px; height:34px; border-radius:8px; background:var(--surface-2); border:1px solid var(--line); color:var(--muted); font-family:"JetBrains Mono",monospace; font-size:12px}
+  .navgrid button.answered{border-color:var(--accent); color:var(--text)}
+  .navgrid button.current{background:var(--accent); color:#0b1020}
+
+  /* results */
+  .statusband{display:flex; align-items:center; gap:16px; padding:20px 22px; border-radius:var(--radius); margin-bottom:16px; border:1px solid var(--line)}
+  .statusband.passed{background:rgba(63,185,80,.1); border-color:rgba(63,185,80,.4)}
+  .statusband.failed{background:rgba(248,81,73,.1); border-color:rgba(248,81,73,.4)}
+  .statusband .ring{width:74px; height:74px; flex-shrink:0}
+  .statusband h2{font-size:26px}
+  .statusband .sub{color:var(--muted); font-size:13.5px; margin-top:2px}
+  .stat-row{display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px}
+  .stat{flex:1; min-width:120px; background:var(--surface-2); border:1px solid var(--line); border-radius:11px; padding:14px}
+  .stat .k{font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px}
+  .stat .v{font-family:"Space Grotesk",sans-serif; font-size:24px; font-weight:700; margin-top:4px}
+
+  .dombar{margin:11px 0}
+  .dombar .top{display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px}
+  .dombar .top .pct{font-family:"JetBrains Mono",monospace}
+  .dombar .track{height:8px; background:var(--surface-2); border-radius:5px; overflow:hidden}
+  .dombar .track > i{display:block; height:100%; border-radius:5px}
+
+  .review-item{border:1px solid var(--line); border-radius:11px; margin-top:10px; overflow:hidden}
+  .review-item .rhead{display:flex; align-items:center; gap:11px; padding:13px 15px; cursor:pointer; background:var(--surface-2)}
+  .review-item .rhead .sdot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+  .review-item .rhead .sdot.ok{background:var(--pass)} .review-item .rhead .sdot.no{background:var(--fail)}
+  .review-item .rhead .qt{flex:1; font-size:14px}
+  .review-item .rhead .chev{color:var(--faint); transition:transform .2s}
+  .review-item.open .rhead .chev{transform:rotate(90deg)}
+  .review-body{display:none; padding:15px; border-top:1px solid var(--line); font-size:14px}
+  .review-item.open .review-body{display:block}
+  .review-body .ln{margin:5px 0}
+  .review-body .lbl{color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.5px}
+
+  /* dashboard */
+  .empty{text-align:center; padding:48px 20px; color:var(--muted)}
+  .empty .big{font-family:"Space Grotesk",sans-serif; font-size:18px; color:var(--text); margin-bottom:8px}
+  .chartbox{position:relative; height:240px; margin-top:8px}
+  table.hist{width:100%; border-collapse:collapse; margin-top:8px; font-size:13.5px}
+  table.hist th{text-align:left; color:var(--muted); font-weight:500; font-size:11.5px; text-transform:uppercase; letter-spacing:.6px; padding:8px 10px; border-bottom:1px solid var(--line)}
+  table.hist td{padding:10px; border-bottom:1px solid var(--surface-2); font-family:"JetBrains Mono",monospace}
+  table.hist td .pill{padding:3px 8px; border-radius:6px; font-size:12px}
+  .weak-list{margin-top:6px}
+  .weak-list .wrow{display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--surface-2); font-size:14px}
+  .weak-list .wrow .pct{margin-left:auto; font-family:"JetBrains Mono",monospace}
+  .danger-link{background:transparent; color:var(--fail); font-size:12.5px; padding:6px 0; margin-top:14px; text-decoration:underline}
+
+  .toast{position:fixed; bottom:22px; left:50%; transform:translateX(-50%); background:var(--surface-2); border:1px solid var(--line); padding:12px 18px; border-radius:11px; font-size:13.5px; opacity:0; transition:opacity .25s, transform .25s; pointer-events:none; z-index:50}
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(-4px)}
+
+  @media (max-width:560px){
+    .runbar h1{font-size:15px}
+    .statusband h2{font-size:22px}
+    .seg button{padding:8px 12px}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none !important; transition:none !important}}
+</style>
+</head>
+<body>
+
+<div class="runbar">
+  <div class="runbar-inner">
+    <span class="dot" id="hdot"></span>
+    <div>
+      <h1>GH-200 · Practice Run</h1>
+      <div class="sub mono">github-actions · certification trainer</div>
+    </div>
+    <span class="spacer"></span>
+    <button class="navbtn active" data-go="config" id="nav-config">Nova run</button>
+    <button class="navbtn" data-go="dash" id="nav-dash">Histórico</button>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- ============ CONFIG ============ -->
+  <section id="config" class="show">
+    <div class="card">
+      <div class="eyebrow">configure run</div>
+      <h2>Montar simulado</h2>
+      <p class="lead">Escolha o modo, quantas questões e quais domínios treinar. O modo prova é cronometrado e só mostra o resultado no fim.</p>
+
+      <div class="field">
+        <label>Modo</label>
+        <div class="seg" id="modeseg">
+          <button data-mode="learn" class="on">Aprendizado</button>
+          <button data-mode="exam">Prova</button>
+        </div>
+        <p class="lead" id="modedesc">Feedback e explicação aparecem assim que você responde cada questão.</p>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>Quantidade de questões · <span class="rangeval" id="qcountval">10</span></label>
+          <input type="range" id="qcount" min="5" max="20" value="10" step="1" />
+          <p class="lead mono" id="qavail" style="font-size:12px"></p>
+        </div>
+        <div class="field" id="timefield">
+          <label>Tempo</label>
+          <div class="seg" id="timeseg">
+            <button data-time="free" class="on">Livre</button>
+            <button data-time="timed">Cronometrado</button>
+          </div>
+          <div id="timedwrap" style="margin-top:12px; display:none">
+            <input type="number" id="timemin" value="20" min="1" max="180" /> <span class="lead">minutos</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Domínios</label>
+        <div class="chips" id="domchips"></div>
+      </div>
+
+      <button class="cta" id="startbtn">Iniciar run ▸</button>
+    </div>
+  </section>
+
+  <!-- ============ QUIZ ============ -->
+  <section id="quiz">
+    <div class="card">
+      <div class="qhead">
+        <span class="badge" id="qpos">step 1/10</span>
+        <div class="progress"><i id="qprog"></i></div>
+        <span class="timer" id="qtimer" style="display:none">00:00</span>
+      </div>
+      <span class="badge" id="qdomain" style="margin-bottom:10px; display:inline-block"></span>
+      <div class="qtext" id="qtext"></div>
+      <pre class="code" id="qcode" style="display:none"></pre>
+      <p class="multi-hint" id="qmultihint" style="display:none"># selecione todas as corretas</p>
+      <div class="opts" id="qopts"></div>
+      <div id="qexplain"></div>
+      <div class="qfoot">
+        <button class="ghost" id="prevbtn" style="display:none">‹ Anterior</button>
+        <span class="spacer"></span>
+        <button class="cta" id="answerbtn" style="width:auto; margin:0">Responder</button>
+        <button class="cta" id="nextbtn" style="width:auto; margin:0; display:none">Próxima ▸</button>
+        <button class="ghost" id="finishbtn" style="display:none; border-color:var(--pass); color:var(--pass)">Finalizar run</button>
+      </div>
+      <div class="navgrid" id="navgrid" style="display:none"></div>
+    </div>
+  </section>
+
+  <!-- ============ RESULTS ============ -->
+  <section id="results">
+    <div class="statusband" id="statusband">
+      <div class="ring" id="scorering"></div>
+      <div>
+        <h2 id="resverdict">—</h2>
+        <div class="sub" id="ressub">—</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="stat-row" id="resstats"></div>
+      <div class="eyebrow" style="margin-top:8px">desempenho por domínio</div>
+      <div id="resdomains"></div>
+      <div class="qfoot">
+        <button class="ghost" id="res-dash">Ver histórico</button>
+        <span class="spacer"></span>
+        <button class="cta" id="res-again" style="width:auto; margin:0">Nova run</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="eyebrow">revisão</div>
+      <h3 style="font-size:16px; margin-bottom:4px">Todas as questões</h3>
+      <div id="reviewlist"></div>
+    </div>
+  </section>
+
+  <!-- ============ DASHBOARD ============ -->
+  <section id="dash">
+    <div class="card" id="synccard" style="display:none">
+      <div class="eyebrow">sincronização</div>
+      <div id="syncbody"></div>
+    </div>
+    <div id="dashempty" class="card empty">
+      <div class="big">Nenhuma run ainda</div>
+      <div>Termine um simulado e seu progresso aparece aqui — evolução, pontos fracos e histórico.</div>
+    </div>
+    <div id="dashcontent" style="display:none">
+      <div class="card">
+        <div class="stat-row" id="dashstats"></div>
+      </div>
+      <div class="card">
+        <div class="eyebrow">evolução</div>
+        <h3 style="font-size:16px">Nota ao longo das runs</h3>
+        <div class="chartbox"><canvas id="trendchart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="eyebrow">onde você mais peca</div>
+        <h3 style="font-size:16px; margin-bottom:14px">Média por domínio</h3>
+        <div class="row" style="align-items:center">
+          <div class="chartbox" style="flex:1; min-width:260px"><canvas id="radarchart"></canvas></div>
+          <div class="weak-list" style="flex:1; min-width:220px" id="weaklist"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="eyebrow">run history</div>
+        <h3 style="font-size:16px">Histórico</h3>
+        <div style="overflow-x:auto">
+          <table class="hist" id="histtable"></table>
+        </div>
+        <button class="danger-link" id="resetbtn">Limpar todo o histórico</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================================
+   BANCO DE QUESTÕES  —  edite só aqui para adicionar/expandir.
+   Schema:
+   {
+     id:"Q001",
+     domain:"workflows" | "consume" | "actions" | "enterprise" | "secure",
+     type:"single" | "multi",
+     question:"...",
+     code:"opcional: snippet YAML/CLI (use \\n para quebra)",
+     options:["A","B","C","D"],
+     answer:[indice(s) correto(s)],   // ex.: [2]  ou  [0,1] para multi
+     explanation:"por que",
+     doc:"https://docs.github.com/..."
+   }
+   ========================================================================= */
+const DOMAINS = {
+  workflows:  {label:"Author & Manage Workflows",   color:"#7c8cff"},
+  consume:    {label:"Consume & Troubleshoot",       color:"#56d4dd"},
+  actions:    {label:"Author & Maintain Actions",    color:"#d29922"},
+  enterprise: {label:"Manage for the Enterprise",    color:"#bc8cff"},
+  secure:     {label:"Secure & Optimize",            color:"#3fb950"},
+};
+
+const QUESTIONS = [
+  // ---------- Author & Manage Workflows ----------
+  { id:"Q001", domain:"workflows", type:"single",
+    question:"Em qual diretório os arquivos de workflow precisam ficar para o GitHub Actions reconhecê-los?",
+    options:[".github/workflows/", ".github/actions/", "workflows/ na raiz do repo", ".ci/"],
+    answer:[0],
+    explanation:"O GitHub só executa arquivos YAML localizados em .github/workflows/. Qualquer outro caminho é ignorado.",
+    doc:"https://docs.github.com/en/actions/using-workflows/about-workflows" },
+
+  { id:"Q002", domain:"workflows", type:"single",
+    question:"Qual evento permite disparar um workflow manualmente (pela UI ou API), com inputs opcionais?",
+    options:["push", "workflow_dispatch", "repository_dispatch", "schedule"],
+    answer:[1],
+    explanation:"workflow_dispatch habilita o disparo manual com inputs definidos. repository_dispatch é para eventos externos via API; schedule é por cron.",
+    doc:"https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#workflow_dispatch" },
+
+  { id:"Q003", domain:"workflows", type:"single",
+    question:"No bloco abaixo, qual chave, definida como false, faz os demais jobs da matriz continuarem mesmo se um falhar?",
+    code:"strategy:\n  matrix:\n    node: [16, 18, 20]\n  ____: false",
+    options:["continue-on-error", "fail-fast", "max-parallel", "if"],
+    answer:[1],
+    explanation:"fail-fast: false impede o cancelamento dos outros jobs da matriz quando um falha. continue-on-error atua por step/job, não controla a matriz inteira.",
+    doc:"https://docs.github.com/en/actions/using-jobs/using-a-matrix-for-your-jobs#handling-failures" },
+
+  { id:"Q004", domain:"workflows", type:"single",
+    question:"Qual condição executa um job somente quando o push foi para a branch main?",
+    code:"jobs:\n  deploy:\n    if: ____\n    runs-on: ubuntu-latest",
+    options:["branch == 'main'", "github.ref == 'refs/heads/main'", "github.branch == 'main'", "on.push.branches: main"],
+    answer:[1],
+    explanation:"O contexto github.ref traz a referência completa. Para branch use 'refs/heads/<nome>'. As outras sintaxes não existem.",
+    doc:"https://docs.github.com/en/actions/learn-github-actions/contexts#github-context" },
+
+  { id:"Q005", domain:"workflows", type:"single",
+    question:"Você quer que um workflow rode todo dia às 6h UTC. Qual gatilho usar?",
+    code:"on:\n  ____:\n    - cron: '0 6 * * *'",
+    options:["schedule", "timer", "cron", "interval"],
+    answer:[0],
+    explanation:"O gatilho schedule aceita expressões cron em UTC. Não existe gatilho 'cron'/'timer' isolado.",
+    doc:"https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#schedule" },
+
+  // ---------- Consume & Troubleshoot ----------
+  { id:"Q006", domain:"consume", type:"single",
+    question:"Após uma run falhar parcialmente, qual a forma mais eficiente de reexecutar apenas os jobs que falharam?",
+    options:["Apagar e recriar o workflow", "Usar 'Re-run failed jobs' na tela da run", "Fazer um commit vazio", "Recriar o repositório"],
+    answer:[1],
+    explanation:"A própria run oferece 'Re-run failed jobs', reaproveitando os jobs bem-sucedidos. Também há gh run rerun --failed.",
+    doc:"https://docs.github.com/en/actions/managing-workflow-runs/re-running-workflows-and-jobs" },
+
+  { id:"Q007", domain:"consume", type:"single",
+    question:"Como um workflow chama um reusable workflow definido em outro arquivo?",
+    code:"jobs:\n  call:\n    ____: org/repo/.github/workflows/build.yml@main",
+    options:["run:", "uses: (no nível do job)", "needs:", "with:"],
+    answer:[1],
+    explanation:"Reusable workflows são chamados com uses: no nível do job, apontando para o arquivo que declara on: workflow_call. run/needs/with têm outras funções.",
+    doc:"https://docs.github.com/en/actions/using-workflows/reusing-workflows" },
+
+  { id:"Q008", domain:"consume", type:"single",
+    question:"Qual variável/secret habilita o log de debug detalhado dos steps para diagnosticar uma falha?",
+    options:["DEBUG=1", "ACTIONS_STEP_DEBUG = true", "VERBOSE=true", "ACTIONS_LOG_LEVEL=trace"],
+    answer:[1],
+    explanation:"Definir o secret/variable ACTIONS_STEP_DEBUG como true ativa o log de debug dos steps. ACTIONS_RUNNER_DEBUG ativa o debug do runner.",
+    doc:"https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/enabling-debug-logging" },
+
+  // ---------- Author & Maintain Actions ----------
+  { id:"Q009", domain:"actions", type:"single",
+    question:"Qual arquivo define os metadados de uma action (inputs, outputs, runs)?",
+    options:["action.yml (ou action.yaml)", "metadata.yml", "index.js", "manifest.json"],
+    answer:[0],
+    explanation:"Toda action precisa de um action.yml/action.yaml na raiz definindo name, inputs, outputs e o bloco runs.",
+    doc:"https://docs.github.com/en/actions/creating-actions/metadata-syntax-for-github-actions" },
+
+  { id:"Q010", domain:"actions", type:"single",
+    question:"O que caracteriza uma composite action?",
+    options:["Roda apenas containers Docker", "Combina múltiplos steps (run e uses) numa única action reutilizável", "É escrita obrigatoriamente em JavaScript", "Não pode chamar outras actions"],
+    answer:[1],
+    explanation:"Composite actions agrupam vários steps — incluindo run e outras actions via uses — em uma só action, sem precisar de Docker ou JS.",
+    doc:"https://docs.github.com/en/actions/creating-actions/creating-a-composite-action" },
+
+  { id:"Q011", domain:"actions", type:"single",
+    question:"Qual é a forma mais segura de referenciar uma action de terceiros num workflow?",
+    options:["Pelo full commit SHA", "Por @main", "Pela tag @v1", "Pelo nome da branch"],
+    answer:[0],
+    explanation:"Fixar pelo SHA completo do commit garante imutabilidade — uma tag ou branch pode ser movida para código malicioso. É a recomendação de supply chain security.",
+    doc:"https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions" },
+
+  // ---------- Manage for the Enterprise ----------
+  { id:"Q012", domain:"enterprise", type:"single",
+    question:"Qual a melhor forma de compartilhar workflows padronizados entre vários repositórios de uma organização?",
+    options:["Copiar e colar o YAML em cada repo", "Publicar reusable workflows / starter workflows no nível da org", "Enviar o YAML por e-mail", "Usar git submodules em cada repo"],
+    answer:[1],
+    explanation:"Reusable workflows e starter workflows centralizam padrões e controles de segurança, evitando duplicação e divergência entre repos.",
+    doc:"https://docs.github.com/en/actions/using-workflows/creating-starter-workflows-for-your-organization" },
+
+  { id:"Q013", domain:"enterprise", type:"single",
+    question:"Para que servem os runner groups?",
+    options:["Acelerar runners hospedados pelo GitHub", "Controlar quais repositórios/orgs podem usar determinados self-hosted runners", "Armazenar secrets", "Fazer cache de artefatos"],
+    answer:[1],
+    explanation:"Runner groups segmentam o acesso a self-hosted runners, definindo quais orgs/repos podem usá-los — importante para isolamento e governança.",
+    doc:"https://docs.github.com/en/actions/hosting-your-own-runners/managing-access-to-self-hosted-runners-using-groups" },
+
+  { id:"Q014", domain:"enterprise", type:"single",
+    question:"Um admin quer restringir quais actions podem ser usadas em toda a organização. O que configurar?",
+    options:["Branch protection rules", "A política de allowed actions (allow list)", "CODEOWNERS", "Dependabot"],
+    answer:[1],
+    explanation:"A política de allowed actions na org/enterprise define uma allow list (ações verificadas, do próprio repo, ou lista específica). As demais opções têm outros propósitos.",
+    doc:"https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-allow-lists" },
+
+  // ---------- Secure & Optimize ----------
+  { id:"Q015", domain:"secure", type:"single",
+    question:"Qual permissão um job precisa para solicitar um token OIDC e federar com um provedor de nuvem (ex.: AWS)?",
+    code:"permissions:\n  id-token: ____\n  contents: read",
+    options:["read", "write", "true", "oidc"],
+    answer:[1],
+    explanation:"id-token: write autoriza o job a requisitar o JWT de OIDC, eliminando credenciais de longa duração. Sem isso, o assume-role via OIDC falha.",
+    doc:"https://docs.github.com/en/actions/deployment/security-hardening-your-deployments/about-security-hardening-with-openid-connect" },
+
+  { id:"Q016", domain:"secure", type:"single",
+    question:"O que melhor descreve o GITHUB_TOKEN padrão?",
+    options:["Um PAT permanente da sua conta", "Criado automaticamente, com escopo no repositório e que expira ao fim do job", "Compartilhado entre todos os repos da org", "Armazenado nas configurações do usuário"],
+    answer:[1],
+    explanation:"O GITHUB_TOKEN é efêmero: gerado a cada run, limitado ao repositório e revogado quando o job termina. Use permissions para aplicar menor privilégio.",
+    doc:"https://docs.github.com/en/actions/security-guides/automatic-token-authentication" },
+
+  { id:"Q017", domain:"secure", type:"multi",
+    question:"Quais formas são válidas para passar dados de um job para outro dentro do mesmo workflow? (selecione duas)",
+    options:["Job outputs combinados com needs", "Upload/download de artifacts", "Variáveis de ambiente definidas num job (persistem nos outros)", "Secrets da organização"],
+    answer:[0,1],
+    explanation:"Jobs rodam isolados: env de um job NÃO persiste em outro. Para transferir dados, use job outputs (via needs) ou artifacts. Secrets não servem para transportar dados arbitrários.",
+    doc:"https://docs.github.com/en/actions/using-jobs/defining-outputs-for-jobs" },
+
+  // ===================== LOTE 2 (objetivos jan/2026) =====================
+  // ---------- Author & Manage Workflows ----------
+  { id:"Q018", domain:"workflows", type:"single",
+    question:"Qual destes NÃO é um tipo válido para um input de workflow_dispatch?",
+    options:["choice", "boolean", "environment", "array"],
+    answer:[3],
+    explanation:"Os tipos suportados são string, boolean, choice e environment. 'array' não existe como tipo de input.",
+    doc:"https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#workflow_dispatch" },
+
+  { id:"Q019", domain:"workflows", type:"single",
+    question:"O job 'deploy' só pode rodar depois que o job 'build' terminar com sucesso. Qual chave usar?",
+    code:"jobs:\n  deploy:\n    ____: build\n    runs-on: ubuntu-latest",
+    options:["needs", "after", "depends-on", "requires"],
+    answer:[0],
+    explanation:"needs cria a dependência entre jobs. Se o job referenciado falhar, o dependente é pulado (a menos que use if combinado com always()).",
+    doc:"https://docs.github.com/en/actions/using-jobs/using-jobs-in-a-workflow#defining-prerequisite-jobs" },
+
+  { id:"Q020", domain:"workflows", type:"single",
+    question:"Você quer ADICIONAR uma combinação extra à matriz, que não faz parte do produto cartesiano. Qual chave usar?",
+    options:["include", "exclude", "append", "extra"],
+    answer:[0],
+    explanation:"matrix.include adiciona/expande combinações específicas; matrix.exclude remove combinações geradas. 'append'/'extra' não existem.",
+    doc:"https://docs.github.com/en/actions/using-jobs/using-a-matrix-for-your-jobs#expanding-or-adding-matrix-configurations" },
+
+  { id:"Q021", domain:"workflows", type:"single",
+    question:"Garantir que só um deploy por branch rode por vez e que runs antigas em andamento sejam canceladas. Qual valor completa o bloco?",
+    code:"concurrency:\n  group: deploy-${{ github.ref }}\n  cancel-in-progress: ____",
+    options:["true", "false", "auto", "latest"],
+    answer:[0],
+    explanation:"cancel-in-progress: true cancela runs anteriores do mesmo concurrency group, evitando deploys concorrentes e gastando menos minutos.",
+    doc:"https://docs.github.com/en/actions/using-jobs/using-concurrency" },
+
+  { id:"Q022", domain:"workflows", type:"single",
+    question:"Exigir aprovação manual antes de um job fazer deploy em produção. Qual recurso usar?",
+    options:["Um Environment com required reviewers", "Uma condição if no job", "A chave needs", "Branch protection no repositório"],
+    answer:[0],
+    explanation:"Environments suportam protection rules como required reviewers, wait timer e branch restrictions — é o mecanismo nativo de aprovação de deploy.",
+    doc:"https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment" },
+
+  { id:"Q023", domain:"workflows", type:"single",
+    question:"Qual a forma ATUAL de um step definir um output para ser usado por outros steps/jobs?",
+    code:'echo "result=ok" >> "$____"',
+    options:["GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_STATE", "set-output"],
+    answer:[0],
+    explanation:"Escreve-se em $GITHUB_OUTPUT. O antigo ::set-output:: foi descontinuado por questões de segurança.",
+    doc:"https://docs.github.com/en/actions/using-workflows/workflow-commands-for-github-actions#setting-an-output-parameter" },
+
+  { id:"Q024", domain:"workflows", type:"single",
+    question:"Definir uma variável de ambiente disponível para os steps SEGUINTES do mesmo job. Onde escrever?",
+    code:'echo "VERSION=1.2.3" >> "$____"',
+    options:["GITHUB_ENV", "GITHUB_OUTPUT", "GITHUB_PATH", "GITHUB_STATE"],
+    answer:[0],
+    explanation:"$GITHUB_ENV persiste a variável para os próximos steps do job. GITHUB_OUTPUT é para outputs; GITHUB_PATH adiciona ao PATH.",
+    doc:"https://docs.github.com/en/actions/using-workflows/workflow-commands-for-github-actions#setting-an-environment-variable" },
+
+  { id:"Q025", domain:"workflows", type:"single",
+    question:"Disparar o workflow só quando QUALQUER arquivo dentro de src/ (em qualquer subpasta) mudar num push. Qual filtro?",
+    code:"on:\n  push:\n    paths:\n      - '____'",
+    options:["src/**", "src/*", "src", "/src"],
+    answer:[0],
+    explanation:"O glob src/** cobre src/ e todas as subpastas recursivamente. src/* pega só o nível imediato.",
+    doc:"https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#onpushpull_requestpaths" },
+
+  { id:"Q026", domain:"workflows", type:"single",
+    question:"Passar TODOS os secrets do workflow chamador para um reusable workflow, sem listar um por um. Qual sintaxe?",
+    code:"jobs:\n  call:\n    uses: ./.github/workflows/deploy.yml\n    secrets: ____",
+    options:["inherit", "all", "true", "'*'"],
+    answer:[0],
+    explanation:"secrets: inherit repassa automaticamente os secrets disponíveis ao workflow chamado. As demais formas não existem.",
+    doc:"https://docs.github.com/en/actions/using-workflows/reusing-workflows#passing-inputs-and-secrets-to-a-reusable-workflow" },
+
+  // ---------- Consume & Troubleshoot ----------
+  { id:"Q027", domain:"consume", type:"single",
+    question:"Você quer rodar um step de limpeza SEMPRE, mesmo que steps anteriores tenham falhado ou a run tenha sido cancelada. Qual condição usar?",
+    code:"- name: Cleanup\n  if: ____\n  run: ./cleanup.sh",
+    options:["always()", "success()", "failure()", "${{ true }}"],
+    answer:[0],
+    explanation:"always() força a execução independentemente do status anterior. ${{ true }} NÃO roda após falha, porque a checagem de status padrão (success()) ainda se aplica.",
+    doc:"https://docs.github.com/en/actions/learn-github-actions/expressions#status-check-functions" },
+
+  { id:"Q028", domain:"consume", type:"single",
+    question:"Iniciar o workflow B automaticamente quando o workflow A (já existente) terminar. Qual gatilho usar no B?",
+    options:["workflow_run", "workflow_call", "repository_dispatch", "needs"],
+    answer:[0],
+    explanation:"workflow_run dispara um workflow com base na conclusão de outro. workflow_call é para reusable workflows; needs ordena jobs dentro do mesmo workflow.",
+    doc:"https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#workflow_run" },
+
+  { id:"Q029", domain:"consume", type:"single",
+    question:"Ao consumir actions/checkout, qual referência mantém você na release mais recente DENTRO de uma major version, recebendo correções automaticamente?",
+    options:["@v4", "@v4.1.1", "@main", "o branch de desenvolvimento"],
+    answer:[0],
+    explanation:"A tag de major version (@v4) costuma ser movida pelos mantenedores para a última release compatível. (Para máxima segurança de supply chain, porém, fixa-se o commit SHA.)",
+    doc:"https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions" },
+
+  { id:"Q030", domain:"consume", type:"single",
+    question:"Um artifact foi enviado por um job anterior. Qual action recupera esse arquivo em outro job da mesma run?",
+    options:["actions/download-artifact", "actions/cache", "actions/upload-artifact", "actions/checkout"],
+    answer:[0],
+    explanation:"download-artifact baixa artifacts enviados por upload-artifact. cache é para dependências, não para transportar saídas entre jobs.",
+    doc:"https://docs.github.com/en/actions/using-workflows/storing-workflow-data-as-artifacts" },
+
+  { id:"Q031", domain:"consume", type:"single",
+    question:"Um job de matriz falha SÓ na variante windows-latest; as outras passam. Qual o primeiro passo de diagnóstico mais eficiente?",
+    options:["Abrir os logs do job de matriz que falhou (windows-latest)", "Remover a matriz e rodar só ubuntu", "Reexecutar todos os jobs", "Trocar para self-hosted runner"],
+    answer:[0],
+    explanation:"O log do job específico mostra a causa real (path, shell, dependência específica de SO). Mexer na matriz sem ler o log esconde o problema.",
+    doc:"https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/enabling-debug-logging" },
+
+  // ---------- Author & Maintain Actions ----------
+  { id:"Q032", domain:"actions", type:"single",
+    question:"Qual tipo de action roda dentro de um container, permite qualquer linguagem, mas executa apenas em runners Linux?",
+    options:["Docker container action", "Composite action", "JavaScript action", "Reusable workflow"],
+    answer:[0],
+    explanation:"Docker container actions empacotam o ambiente e rodam só em Linux. JavaScript actions são multiplataforma; composite agrupa steps.",
+    doc:"https://docs.github.com/en/actions/creating-actions/about-custom-actions#types-of-actions" },
+
+  { id:"Q033", domain:"actions", type:"single",
+    question:"Como mantenedor de uma action, qual prática permite que consumidores fixem @v1 e ainda recebam correções?",
+    options:["Mover a tag v1 para cada nova release compatível", "Criar apenas tags de versão exata (v1.0.3)", "Pedir que usem o branch main", "Apagar tags antigas a cada release"],
+    answer:[0],
+    explanation:"Manter uma major tag móvel (v1) apontando para a última release daquela major é a recomendação oficial de release management de actions.",
+    doc:"https://docs.github.com/en/actions/creating-actions/about-custom-actions#using-release-management-for-actions" },
+
+  { id:"Q034", domain:"actions", type:"single",
+    question:"Onde os outputs de uma custom action são declarados?",
+    options:["No action.yml, na seção outputs", "No workflow que a chama", "No README", "Em uma variável de ambiente"],
+    answer:[0],
+    explanation:"O contrato da action (inputs, outputs, runs) vive no action.yml. O workflow consome esses outputs via steps.<id>.outputs.<nome>.",
+    doc:"https://docs.github.com/en/actions/creating-actions/metadata-syntax-for-github-actions#outputs-for-docker-container-and-javascript-actions" },
+
+  { id:"Q035", domain:"actions", type:"single",
+    question:"Numa JavaScript action, qual pacote do toolkit oficial é usado para ler inputs e setar outputs?",
+    options:["@actions/core", "@actions/github", "dotenv", "process.argv"],
+    answer:[0],
+    explanation:"@actions/core fornece getInput/setOutput/setFailed etc. @actions/github expõe o contexto e o cliente Octokit.",
+    doc:"https://docs.github.com/en/actions/creating-actions/creating-a-javascript-action" },
+
+  // ---------- Manage for the Enterprise ----------
+  { id:"Q036", domain:"enterprise", type:"single",
+    question:"Tornar um secret disponível apenas para repositórios SELECIONADOS de uma organização. Qual abordagem?",
+    options:["Secret de organização com acesso restrito a repositórios selecionados", "Secret em cada repositório, copiado manualmente", "Um PAT compartilhado", "Secret de environment"],
+    answer:[0],
+    explanation:"Secrets de organização permitem definir a visibilidade (todos, privados, ou repositórios selecionados), centralizando a gestão.",
+    doc:"https://docs.github.com/en/actions/security-guides/using-secrets-in-github-actions#creating-secrets-for-an-organization" },
+
+  { id:"Q037", domain:"enterprise", type:"single",
+    question:"Forçar que um workflow de CI específico rode em todos os PRs de vários repositórios da org. Qual recurso?",
+    options:["Required workflows (via organization rulesets)", "Branch protection repo a repo", "CODEOWNERS", "Starter workflow"],
+    answer:[0],
+    explanation:"Required workflows (configurados por rulesets da organização) impõem a execução de um workflow em repositórios alvo, sem depender de cada repo.",
+    doc:"https://docs.github.com/en/actions/using-workflows/required-workflows" },
+
+  { id:"Q038", domain:"enterprise", type:"single",
+    question:"Direcionar um job para um self-hosted runner que tem GPU, identificado por um label customizado 'gpu'.",
+    code:"jobs:\n  train:\n    runs-on: [self-hosted, ____]",
+    options:["gpu", "ubuntu-latest", "hosted", "any"],
+    answer:[0],
+    explanation:"runs-on com uma lista de labels exige um runner que tenha TODOS aqueles labels. Labels customizados roteiam jobs para runners específicos.",
+    doc:"https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/using-labels-with-self-hosted-runners" },
+
+  { id:"Q039", domain:"enterprise", type:"single",
+    question:"Impedir que o consumo de minutos do Actions ultrapasse o orçamento em repositórios privados. O que configurar?",
+    options:["Um spending limit para o Actions", "Apagar workflows antigos", "Desabilitar o Actions na org", "Reduzir a matriz"],
+    answer:[0],
+    explanation:"O spending limit define o teto de gasto além dos minutos incluídos; ao atingi-lo, novas runs cobráveis são bloqueadas.",
+    doc:"https://docs.github.com/en/billing/managing-billing-for-github-actions/managing-your-spending-limit-for-github-actions" },
+
+  { id:"Q040", domain:"enterprise", type:"single",
+    question:"Investigar QUEM alterou a política de actions permitidas da organização. Onde olhar?",
+    options:["No audit log da organização", "Nos logs da workflow run", "Na página de billing", "Em Insights"],
+    answer:[0],
+    explanation:"O audit log registra eventos administrativos, incluindo mudanças de política, com autor e timestamp.",
+    doc:"https://docs.github.com/en/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/reviewing-the-audit-log-for-your-organization" },
+
+  { id:"Q041", domain:"enterprise", type:"single",
+    question:"Builds da org precisam de mais CPU/RAM do que os runners hospedados padrão oferecem, mantendo o modelo gerenciado pelo GitHub. Melhor opção?",
+    options:["Larger runners (GitHub-hosted)", "Reduzir o número de jobs", "Usar matrix maior", "Migrar tudo para macOS"],
+    answer:[0],
+    explanation:"Larger runners são runners hospedados pelo GitHub com mais recursos (e labels próprios), sem o overhead de manter self-hosted.",
+    doc:"https://docs.github.com/en/actions/using-github-hosted-runners/using-larger-runners" },
+
+  { id:"Q042", domain:"enterprise", type:"single",
+    question:"Endurecer a postura de segurança definindo que o GITHUB_TOKEN comece somente-leitura por padrão em toda a organização.",
+    options:["Definir as default workflow permissions como read-only no nível da org", "Conceder write a todos", "Configurar repo a repo apenas", "Desabilitar o token"],
+    answer:[0],
+    explanation:"Definir o padrão como read-only na org força os workflows a declararem explicitamente as permissions que precisam (menor privilégio).",
+    doc:"https://docs.github.com/en/actions/security-guides/automatic-token-authentication#permissions-for-the-github_token" },
+
+  { id:"Q043", domain:"enterprise", type:"single",
+    question:"Por segurança, self-hosted runners que executam código não confiável (ex.: PRs de forks) devem ser:",
+    options:["Ephemeral (just-in-time), descartados após cada job", "Persistentes e reutilizados entre jobs", "Configurados com permissões de admin", "Compartilhados com repositórios públicos"],
+    answer:[0],
+    explanation:"Runners ephemeral evitam que estado/segredos vazem entre jobs. O GitHub recomenda NÃO usar self-hosted runners com repositórios públicos.",
+    doc:"https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#hardening-for-self-hosted-runners" },
+
+  // ---------- Secure & Optimize ----------
+  { id:"Q044", domain:"secure", type:"single",
+    question:"O step abaixo é vulnerável a script injection porque interpola um dado controlado pelo usuário direto no shell. Qual a correção recomendada?",
+    code:'- run: echo \"Title: ${{ github.event.pull_request.title }}\"',
+    options:["Passar o valor por uma env var e referenciar \"$TITLE\" no script", "Trocar aspas duplas por simples na interpolação", "Adicionar continue-on-error: true", "Nada, já é seguro"],
+    answer:[0],
+    explanation:"Bind o valor a env: e use a variável de shell (\"$TITLE\"). Assim o conteúdo não é interpretado como código durante a expansão de ${{ }}.",
+    doc:"https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#understanding-the-risk-of-script-injections" },
+
+  { id:"Q045", domain:"secure", type:"single",
+    question:"Na federação OIDC com a AWS, qual claim do token o trust policy do IAM deve casar para restringir o acesso a um repositório/branch específico?",
+    options:["sub (subject)", "aud (audience) apenas", "iss (issuer)", "jti"],
+    answer:[0],
+    explanation:"O claim sub identifica repo:owner/repo:ref:... — é nele que se aplica a condição de confiança para limitar quem pode assumir a role.",
+    doc:"https://docs.github.com/en/actions/deployment/security-hardening-your-deployments/configuring-openid-connect-in-amazon-web-services" },
+
+  { id:"Q046", domain:"secure", type:"single",
+    question:"Manter as versões das actions usadas atualizadas automaticamente, via PRs. Qual recurso configurar?",
+    code:"# .github/dependabot.yml\nupdates:\n  - package-ecosystem: \"____\"\n    directory: \"/\"",
+    options:["github-actions", "npm", "docker", "actions-update"],
+    answer:[0],
+    explanation:"O ecossistema github-actions faz o Dependabot abrir PRs atualizando as versões das actions referenciadas nos workflows.",
+    doc:"https://docs.github.com/en/code-security/dependabot/working-with-dependabot/keeping-your-actions-up-to-date-with-dependabot" },
+
+  { id:"Q047", domain:"secure", type:"single",
+    question:"Gerar uma atestação de proveniência (provenance) provando que um artifact foi construído pelo seu workflow. Qual action oficial usar?",
+    options:["actions/attest-build-provenance", "actions/upload-artifact", "actions/cache", "github/codeql-action"],
+    answer:[0],
+    explanation:"attest-build-provenance gera attestations assinadas (padrão SLSA) ligando o artifact à origem do build. Requer permissions id-token e attestations: write.",
+    doc:"https://docs.github.com/en/actions/security-guides/using-artifact-attestations-to-establish-provenance-for-builds" },
+
+  { id:"Q048", domain:"secure", type:"single",
+    question:"Acelerar instalações repetidas de dependências entre runs. Qual chave de cache é a mais adequada?",
+    code:"- uses: actions/cache@v4\n  with:\n    path: ~/.npm\n    key: ${{ runner.os }}-node-${{ ____ }}",
+    options:["hashFiles('**/package-lock.json')", "github.run_id", "'static-key'", "github.sha"],
+    answer:[0],
+    explanation:"hashFiles do lockfile invalida o cache só quando as dependências mudam. github.run_id/github.sha mudariam toda run, anulando o cache.",
+    doc:"https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows" },
+
+  { id:"Q049", domain:"secure", type:"multi",
+    question:"Um workflow só precisa ler o código e publicar um pacote. Qual bloco aplica o menor privilégio corretamente? (selecione as duas afirmações verdadeiras)",
+    code:"permissions:\n  contents: read\n  packages: write",
+    options:["Declarar permissions explicitamente sobrescreve os defaults para esse workflow", "Sem o bloco, o token usaria as permissões padrão do repo/org", "permissions: write-all seria a opção mais segura", "id-token: write é necessário aqui"],
+    answer:[0,1],
+    explanation:"Declarar permissions limita o GITHUB_TOKEN ao necessário e sobrescreve o default. write-all é o oposto de menor privilégio; id-token só é preciso para OIDC, que não é o caso.",
+    doc:"https://docs.github.com/en/actions/security-guides/automatic-token-authentication#modifying-the-permissions-for-the-github_token" },
+
+  // ===================== LOTE 3 (fechar prova de 65) =====================
+  // ---------- Author & Manage Workflows ----------
+  { id:"Q050", domain:"workflows", type:"single",
+    question:"Um job de testes precisa de um banco Postgres disponível durante a execução. Como provê-lo dentro do job?",
+    code:"jobs:\n  test:\n    runs-on: ubuntu-latest\n    services:\n      postgres:\n        image: postgres:16",
+    options:["A chave services com a imagem do container", "runs-on: postgres", "Uma action uses: postgres", "Instalar o Postgres manualmente em cada step"],
+    answer:[0],
+    explanation:"services sobe service containers acessíveis ao job durante a run (ex.: bancos para testes de integração), sem instalação manual.",
+    doc:"https://docs.github.com/en/actions/using-containerized-services/about-service-containers" },
+
+  { id:"Q051", domain:"workflows", type:"single",
+    question:"Definir bash como shell padrão para TODOS os run steps de um job.",
+    code:"jobs:\n  build:\n    defaults:\n      run:\n        shell: ____",
+    options:["bash", "global", "auto", "default"],
+    answer:[0],
+    explanation:"defaults.run.shell aplica o shell a todos os steps do job, evitando repetir shell: em cada um.",
+    doc:"https://docs.github.com/en/actions/using-jobs/setting-default-values-for-jobs" },
+
+  { id:"Q052", domain:"workflows", type:"single",
+    question:"Impedir que um job travado consuma minutos indefinidamente, cancelando-o após 15 minutos.",
+    code:"jobs:\n  build:\n    ____: 15\n    runs-on: ubuntu-latest",
+    options:["timeout-minutes", "max-time", "deadline", "cancel-after"],
+    answer:[0],
+    explanation:"timeout-minutes encerra o job ao atingir o limite. O default é 360 min — definir um valor menor protege o orçamento.",
+    doc:"https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#jobsjob_idtimeout-minutes" },
+
+  // ---------- Consume & Troubleshoot ----------
+  { id:"Q053", domain:"consume", type:"single",
+    question:"O job 'call' chamou um reusable workflow que declara um output 'version'. Como consumir esse output em outro job?",
+    code:"jobs:\n  call:\n    uses: ./.github/workflows/build.yml\n  use:\n    needs: call\n    steps:\n      - run: echo ${{ ____ }}",
+    options:["needs.call.outputs.version", "steps.call.outputs.version", "jobs.call.outputs.version", "env.version"],
+    answer:[0],
+    explanation:"Outputs de um reusable workflow são acessados via needs.<job>.outputs.<nome>, desde que declarados em on.workflow_call.outputs.",
+    doc:"https://docs.github.com/en/actions/using-workflows/reusing-workflows#using-outputs-from-a-reusable-workflow" },
+
+  { id:"Q054", domain:"consume", type:"single",
+    question:"Disparar manualmente (workflow_dispatch) um workflow pelo terminal.",
+    options:["gh workflow run", "gh run start", "gh actions trigger", "git push --dispatch"],
+    answer:[0],
+    explanation:"gh workflow run aciona um workflow com workflow_dispatch, podendo passar inputs com -f chave=valor.",
+    doc:"https://docs.github.com/en/actions/using-workflows/manually-running-a-workflow" },
+
+  { id:"Q055", domain:"consume", type:"single",
+    question:"Você já ativou ACTIONS_STEP_DEBUG. Para obter também o diagnóstico do próprio runner, qual secret/variable ativar?",
+    options:["ACTIONS_RUNNER_DEBUG", "RUNNER_VERBOSE", "ACTIONS_TRACE", "DEBUG_RUNNER"],
+    answer:[0],
+    explanation:"ACTIONS_RUNNER_DEBUG = true habilita o log de diagnóstico do runner; ACTIONS_STEP_DEBUG cobre os steps. Os dois são complementares.",
+    doc:"https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/enabling-debug-logging#enabling-runner-diagnostic-logging" },
+
+  { id:"Q056", domain:"consume", type:"single",
+    question:"Um job está preso em 'queued' há muito tempo usando self-hosted runners. Causa mais provável?",
+    options:["Nenhum runner online corresponde aos labels pedidos", "Erro de sintaxe no YAML", "Um secret está ausente", "O GITHUB_TOKEN expirou"],
+    answer:[0],
+    explanation:"Job em 'queued' indefinido geralmente significa que não há runner disponível/online com os labels exigidos em runs-on.",
+    doc:"https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/monitoring-and-troubleshooting-self-hosted-runners" },
+
+  // ---------- Author & Maintain Actions ----------
+  { id:"Q057", domain:"actions", type:"single",
+    question:"Numa composite action, o que é obrigatório em cada step do tipo run?",
+    code:"runs:\n  using: \"composite\"\n  steps:\n    - run: echo hi\n      shell: ____",
+    options:["Especificar o shell (ex.: bash)", "Nada, é opcional", "Definir um id", "Usar continue-on-error"],
+    answer:[0],
+    explanation:"Em composite actions, todo step run precisa declarar shell: explicitamente — diferente dos workflows, onde há um shell padrão.",
+    doc:"https://docs.github.com/en/actions/creating-actions/creating-a-composite-action" },
+
+  { id:"Q058", domain:"actions", type:"single",
+    question:"O que a seção 'branding' do action.yml controla?",
+    options:["O ícone e a cor exibidos no Marketplace", "O sistema operacional do runner", "As permissões do token", "O preço da action"],
+    answer:[0],
+    explanation:"branding define icon e color usados na listagem do GitHub Marketplace; não afeta a execução.",
+    doc:"https://docs.github.com/en/actions/creating-actions/metadata-syntax-for-github-actions#branding" },
+
+  { id:"Q059", domain:"actions", type:"single",
+    question:"Referenciar uma action armazenada NO MESMO repositório (não publicada no Marketplace).",
+    code:"steps:\n  - uses: ____",
+    options:["./.github/actions/meu-action", "owner/repo@v1", "docker://imagem", "npm:meu-action"],
+    answer:[0],
+    explanation:"Actions locais são referenciadas por caminho relativo (./...) após um checkout do repositório. owner/repo@ref é para actions publicadas.",
+    doc:"https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#example-using-an-action-in-the-same-repository-as-the-workflow" },
+
+  // ---------- Manage for the Enterprise ----------
+  { id:"Q060", domain:"enterprise", type:"single",
+    question:"Armazenar um valor de configuração NÃO sensível reutilizado por vários repositórios da organização.",
+    options:["Uma organization variable (vars)", "Um organization secret", "Hardcode em cada workflow", "Um arquivo .env commitado"],
+    answer:[0],
+    explanation:"Variables (vars) são para config não sensível; secrets para credenciais. No nível da org, ambos podem ser escopados a repositórios selecionados.",
+    doc:"https://docs.github.com/en/actions/learn-github-actions/variables#creating-configuration-variables-for-an-organization" },
+
+  { id:"Q061", domain:"enterprise", type:"single",
+    question:"Forma recomendada de autoescalar self-hosted runners rodando em Kubernetes.",
+    options:["Actions Runner Controller (ARC)", "Reiniciar via cron job", "Escalar manualmente conforme a fila", "Substituir por larger runners hospedados"],
+    answer:[0],
+    explanation:"O Actions Runner Controller (ARC) provisiona runners ephemeral sob demanda no Kubernetes, escalando conforme os jobs na fila.",
+    doc:"https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners-with-actions-runner-controller/about-actions-runner-controller" },
+
+  { id:"Q062", domain:"enterprise", type:"single",
+    question:"Uma enterprise define uma allow list restrita de actions; uma org dentro dela tenta permitir mais actions. O que prevalece?",
+    options:["A política da enterprise é o teto — a org só pode ser igual ou mais restritiva", "A org sobrescreve a enterprise", "O repositório decide sozinho", "Vale a última alteração feita"],
+    answer:[0],
+    explanation:"Políticas descem em cascata: a enterprise define o limite máximo; org e repo podem apenas restringir mais, nunca afrouxar.",
+    doc:"https://docs.github.com/en/enterprise-cloud@latest/admin/enforcing-policies/enforcing-policies-for-your-enterprise/enforcing-policies-for-github-actions-in-your-enterprise" },
+
+  // ---------- Secure & Optimize ----------
+  { id:"Q063", domain:"secure", type:"single",
+    question:"Um secret registrado foi ecoado por engano no log. O que acontece — e qual o risco residual?",
+    options:["O GitHub mascara o secret, mas valores transformados (ex.: base64) podem vazar", "Secrets nunca aparecem em log algum", "O log inteiro é criptografado", "Nada é mascarado automaticamente"],
+    answer:[0],
+    explanation:"O GitHub mascara secrets registrados nos logs, mas se o valor for transformado (encode, substring) o mascaramento pode falhar — por isso evite manipular secrets em texto.",
+    doc:"https://docs.github.com/en/actions/security-guides/using-secrets-in-github-actions" },
+
+  { id:"Q064", domain:"secure", type:"single",
+    question:"Por que, por padrão, secrets não são repassados a workflows disparados por pull_request vindos de um fork?",
+    options:["Segurança — evitar exfiltração de secrets por PRs não confiáveis", "Limitação de billing", "É um bug conhecido", "Para acelerar a run"],
+    answer:[0],
+    explanation:"Código de forks é não confiável; sem secrets, um PR malicioso não consegue extrair credenciais. Use pull_request_target com extremo cuidado, pois ele expõe o contexto do repo base.",
+    doc:"https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions" },
+
+  { id:"Q065", domain:"secure", type:"single",
+    question:"Adicionar análise estática (SAST) para encontrar vulnerabilidades no próprio código via Actions.",
+    options:["github/codeql-action (code scanning)", "Dependabot", "actions/attest-build-provenance", "Secret scanning"],
+    answer:[0],
+    explanation:"O code scanning com CodeQL faz SAST do código. Dependabot cobre dependências; attestation cobre proveniência; secret scanning detecta credenciais vazadas.",
+    doc:"https://docs.github.com/en/code-security/code-scanning/introduction-to-code-scanning/about-code-scanning-with-codeql" },
+];
+
+/* =========================================================================
+   CONFIG SUPABASE  —  cole aqui os dois valores do seu projeto.
+   Settings > API:  Project URL  e  anon public key.
+   Enquanto estiver vazio, o app usa só o localStorage (como antes).
+   ========================================================================= */
+const SUPABASE_URL = "https://kwlzkmzibzxvwfhoehtr.supabase.co";       // ex.: https://abcd1234.supabase.co
+const SUPABASE_ANON_KEY = "sb_publishable_CQv4NpXYdOa-r51xWG8cmA_v-IBH5aa";  // chave anon (pública) do projeto
+
+/* =========================================================================
+   STORAGE  —  cache em memória espelhado em localStorage + Supabase (se logado).
+   Logado: sincroniza entre dispositivos. Offline/deslogado: cai no localStorage.
+   ========================================================================= */
+const KEY = "gh200_attempts_v1";
+const Store = (()=>{
+  let cache=[], localOK=true, sb=null, user=null, onChange=null;
+  try { localStorage.setItem("__t","1"); localStorage.removeItem("__t"); }
+  catch(e){ localOK=false; }
+  const cloudConfigured = !!(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
+
+  const loadLocal = ()=>{ if(!localOK) return []; try{ return JSON.parse(localStorage.getItem(KEY)||"[]"); }catch(e){ return []; } };
+  const saveLocal = list=>{ if(!localOK) return; try{ localStorage.setItem(KEY, JSON.stringify(list)); }catch(e){} };
+  const rowToAttempt = r=>({ ts:new Date(r.created_at).getTime(), mode:r.mode, total:r.total, correct:r.correct, pct:r.pct, elapsed:r.elapsed, perDom:r.per_dom });
+
+  async function pull(){
+    if(!sb||!user) return;
+    try{
+      const { data, error } = await sb.from("attempts").select("*").order("created_at",{ascending:true});
+      if(!error && data){ cache = data.map(rowToAttempt); saveLocal(cache); }
+    }catch(e){ console.error("pull falhou", e); }
+  }
+  async function init(){
+    cache = loadLocal();
+    if(!cloudConfigured) return;
+    try{
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      const { data:{ session } } = await sb.auth.getSession();
+      user = session?.user || null;
+      sb.auth.onAuthStateChange(async (_e,s)=>{ user=s?.user||null; if(user) await pull(); onChange && onChange(); });
+      if(user) await pull();
+    }catch(e){ console.error("init Supabase falhou", e); }
+  }
+  async function add(a){
+    cache.push(a); saveLocal(cache);
+    if(sb&&user){
+      try{
+        await sb.from("attempts").insert({ user_id:user.id, mode:a.mode, total:a.total, correct:a.correct, pct:a.pct, elapsed:a.elapsed, per_dom:a.perDom, created_at:new Date(a.ts).toISOString() });
+      }catch(e){ console.error("sync falhou", e); toast("Falha ao sincronizar — salvo localmente"); }
+    }
+  }
+  async function clear(){
+    cache=[]; saveLocal([]);
+    if(sb&&user){ try{ await sb.from("attempts").delete().eq("user_id", user.id); }catch(e){ console.error(e); } }
+  }
+  return {
+    init, add, clear,
+    all:()=>cache,
+    pull,
+    get localOK(){ return localOK; },
+    get cloudConfigured(){ return cloudConfigured; },
+    get user(){ return user; },
+    signIn:(email)=> sb ? sb.auth.signInWithOtp({ email, options:{ emailRedirectTo: location.href.split('#')[0] } }) : Promise.reject(new Error("cloud não configurado")),
+    signOut:()=> sb ? sb.auth.signOut() : Promise.resolve(),
+    setOnChange:(f)=>{ onChange=f; },
+  };
+})();
+
+/* ========================= ESTADO ========================= */
+let cfg = { mode:"learn", count:10, time:"free", minutes:20, domains:Object.keys(DOMAINS) };
+let run = null; // {questions, answers, idx, startTs, timerId, remaining}
+
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const shuffle = a => { a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0; [a[i],a[j]]=[a[j],a[i]];} return a; };
+const fmtTime = s => `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+const arrEq = (a,b)=> a.length===b.length && [...a].sort().every((v,i)=>v===[...b].sort()[i]);
+
+function show(id){
+  $$("section").forEach(s=>s.classList.remove("show"));
+  $("#"+id).classList.add("show");
+  $("#nav-config").classList.toggle("active", id==="config");
+  $("#nav-dash").classList.toggle("active", id==="dash");
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2200); }
+
+/* ========================= CONFIG UI ========================= */
+function buildDomainChips(){
+  const box=$("#domchips"); box.innerHTML="";
+  for(const k in DOMAINS){
+    const n = QUESTIONS.filter(q=>q.domain===k).length;
+    const lbl=document.createElement("label");
+    lbl.className="chip dom";
+    lbl.innerHTML=`<input type="checkbox" value="${k}" checked><span>${DOMAINS[k].label}</span><span class="badge" style="border:none;padding:2px 6px">${n}</span>`;
+    box.appendChild(lbl);
+  }
+  box.addEventListener("change", refreshCfg);
+}
+function selectedDomains(){ return $$("#domchips input:checked").map(i=>i.value); }
+function availableCount(){ const d=selectedDomains(); return QUESTIONS.filter(q=>d.includes(q.domain)).length; }
+function refreshCfg(){
+  cfg.domains = selectedDomains();
+  const avail = availableCount();
+  const slider=$("#qcount");
+  slider.max = Math.max(5, avail);
+  if(+slider.value>avail) slider.value=avail;
+  cfg.count = Math.min(+slider.value, avail);
+  $("#qcountval").textContent = cfg.count;
+  $("#qavail").textContent = `# ${avail} questões disponíveis nos domínios selecionados`;
+  $("#startbtn").disabled = avail<1;
+}
+$("#modeseg").addEventListener("click", e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  cfg.mode=b.dataset.mode;
+  $$("#modeseg button").forEach(x=>x.classList.toggle("on",x===b));
+  $("#modedesc").textContent = cfg.mode==="learn"
+    ? "Feedback e explicação aparecem assim que você responde cada questão."
+    : "Sem feedback até o fim. Navegue livremente e finalize quando quiser — estilo prova real.";
+});
+$("#timeseg").addEventListener("click", e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  cfg.time=b.dataset.time;
+  $$("#timeseg button").forEach(x=>x.classList.toggle("on",x===b));
+  $("#timedwrap").style.display = cfg.time==="timed" ? "block":"none";
+});
+$("#qcount").addEventListener("input", refreshCfg);
+$("#timemin").addEventListener("input", e=> cfg.minutes=Math.max(1,+e.target.value||1));
+$$(".navbtn").forEach(b=> b.addEventListener("click",()=>{ const g=b.dataset.go; if(g==="dash") renderDash(); show(g); }));
+
+/* ========================= START RUN ========================= */
+$("#startbtn").addEventListener("click", ()=>{
+  refreshCfg();
+  const pool = shuffle(QUESTIONS.filter(q=>cfg.domains.includes(q.domain))).slice(0, cfg.count);
+  if(!pool.length){ toast("Selecione ao menos um domínio"); return; }
+  run = { questions:pool, answers:pool.map(()=>null), idx:0, startTs:Date.now(), timerId:null, remaining:cfg.minutes*60, done:false };
+  $("#hdot").style.background = "var(--warn)";
+  startTimerIfNeeded();
+  renderQuestion();
+  show("quiz");
+});
+
+function startTimerIfNeeded(){
+  const t=$("#qtimer");
+  if(cfg.time!=="timed"){ t.style.display="none"; return; }
+  t.style.display="inline"; t.textContent=fmtTime(run.remaining);
+  run.timerId=setInterval(()=>{
+    run.remaining--;
+    t.textContent=fmtTime(run.remaining);
+    t.classList.toggle("danger", run.remaining<=30);
+    if(run.remaining<=0){ clearInterval(run.timerId); toast("Tempo esgotado — finalizando run"); finishRun(); }
+  },1000);
+}
+
+/* ========================= QUIZ RENDER ========================= */
+function renderQuestion(){
+  const i=run.idx, q=run.questions[i], total=run.questions.length;
+  const ans=run.answers[i];
+  const answered = ans!==null;
+  const learn = cfg.mode==="learn";
+
+  $("#qpos").textContent=`step ${i+1}/${total}`;
+  $("#qprog").style.width = ((i+ (answered?1:0))/total*100)+"%";
+  $("#qdomain").textContent = DOMAINS[q.domain].label;
+  $("#qdomain").style.color = DOMAINS[q.domain].color;
+  $("#qtext").textContent = q.question;
+
+  const codeEl=$("#qcode");
+  if(q.code){ codeEl.style.display="block"; codeEl.textContent=q.code; } else codeEl.style.display="none";
+  $("#qmultihint").style.display = q.type==="multi" ? "block":"none";
+
+  // options
+  const opts=$("#qopts"); opts.innerHTML="";
+  q.options.forEach((opt,oi)=>{
+    const div=document.createElement("div");
+    div.className="opt "+(q.type==="single"?"radio":"");
+    const sel = ans && ans.includes(oi);
+    if(sel) div.classList.add("sel");
+    div.innerHTML=`<span class="mark">${q.type==="single"?"●":"✓"}</span><span class="opt-txt"></span>`;
+    div.querySelector(".opt-txt").textContent=opt;
+    div.addEventListener("click",()=>toggleOption(oi));
+    opts.appendChild(div);
+  });
+
+  // explanation (learn mode, after answering)
+  $("#qexplain").innerHTML="";
+  const showFeedback = learn && run.locked && run.locked[i];
+  if(showFeedback) revealAnswer(q,i);
+
+  // footer buttons
+  const answerBtn=$("#answerbtn"), nextBtn=$("#nextbtn"), prevBtn=$("#prevbtn"),
+        finishBtn=$("#finishbtn"), navgrid=$("#navgrid");
+  if(learn){
+    prevBtn.style.display="none"; navgrid.style.display="none";
+    const locked = run.locked && run.locked[i];
+    answerBtn.style.display = locked ? "none":"inline-flex";
+    answerBtn.disabled = !answered;
+    answerBtn.style.opacity = answered?1:.5;
+    nextBtn.style.display = locked ? "inline-flex":"none";
+    nextBtn.textContent = (i===total-1) ? "Ver resultado ▸" : "Próxima ▸";
+    finishBtn.style.display="none";
+  } else {
+    answerBtn.style.display="none";
+    prevBtn.style.display = i>0 ? "inline-flex":"none";
+    nextBtn.style.display = i<total-1 ? "inline-flex":"none";
+    nextBtn.textContent="Próxima ▸";
+    finishBtn.style.display="inline-flex";
+    renderNavGrid();
+  }
+}
+
+function toggleOption(oi){
+  const i=run.idx, q=run.questions[i];
+  if(run.locked && run.locked[i]) return; // já respondida em learn
+  let ans = run.answers[i] ? [...run.answers[i]] : [];
+  if(q.type==="single"){ ans=[oi]; }
+  else { ans.includes(oi) ? ans=ans.filter(x=>x!==oi) : ans.push(oi); }
+  run.answers[i]=ans.length?ans:null;
+  renderQuestion();
+}
+
+function revealAnswer(q,i){
+  // mark options
+  $$("#qopts .opt").forEach((el,oi)=>{
+    el.classList.add("locked");
+    const isCorrect=q.answer.includes(oi);
+    const chosen=run.answers[i] && run.answers[i].includes(oi);
+    el.classList.remove("sel");
+    if(isCorrect) el.classList.add("correct");
+    else if(chosen) el.classList.add("wrong");
+  });
+  const right = arrEq(run.answers[i]||[], q.answer);
+  const box=document.createElement("div");
+  box.className="explain "+(right?"ok":"no");
+  box.innerHTML=`<div class="verdict">${right?"✓ Correto":"✗ Incorreto"}</div>
+    <div></div>${q.doc?`<a href="${q.doc}" target="_blank" rel="noopener">Documentação oficial ↗</a>`:""}`;
+  box.querySelector("div:nth-child(2)").textContent=q.explanation;
+  $("#qexplain").innerHTML=""; $("#qexplain").appendChild(box);
+}
+
+$("#answerbtn").addEventListener("click",()=>{
+  const i=run.idx; if(run.answers[i]===null) return;
+  run.locked = run.locked || run.questions.map(()=>false);
+  run.locked[i]=true;
+  renderQuestion();
+});
+$("#nextbtn").addEventListener("click",()=>{
+  if(run.idx===run.questions.length-1){ finishRun(); return; }
+  run.idx++; renderQuestion();
+});
+$("#prevbtn").addEventListener("click",()=>{ if(run.idx>0){ run.idx--; renderQuestion(); } });
+$("#finishbtn").addEventListener("click",()=>{
+  const unanswered=run.answers.filter(a=>a===null).length;
+  if(unanswered>0 && !confirm(`${unanswered} questão(ões) sem resposta. Finalizar mesmo assim?`)) return;
+  finishRun();
+});
+
+function renderNavGrid(){
+  const g=$("#navgrid"); g.style.display="flex"; g.innerHTML="";
+  run.questions.forEach((q,i)=>{
+    const b=document.createElement("button");
+    b.textContent=i+1;
+    if(run.answers[i]!==null) b.classList.add("answered");
+    if(i===run.idx) b.classList.add("current");
+    b.addEventListener("click",()=>{ run.idx=i; renderQuestion(); });
+    g.appendChild(b);
+  });
+}
+
+/* ========================= FINISH & RESULTS ========================= */
+function finishRun(){
+  if(run.done) return; run.done=true;
+  if(run.timerId) clearInterval(run.timerId);
+  const elapsed = cfg.time==="timed" ? (cfg.minutes*60 - run.remaining) : Math.round((Date.now()-run.startTs)/1000);
+
+  let correct=0; const perDom={};
+  run.questions.forEach((q,i)=>{
+    const right = arrEq(run.answers[i]||[], q.answer);
+    if(right) correct++;
+    perDom[q.domain]=perDom[q.domain]||{c:0,t:0};
+    perDom[q.domain].t++; if(right) perDom[q.domain].c++;
+  });
+  const total=run.questions.length;
+  const pct=Math.round(correct/total*100);
+
+  const attempt={ ts:Date.now(), mode:cfg.mode, total, correct, pct, elapsed, perDom };
+  Store.add(attempt);
+
+  renderResults(attempt, run.questions, run.answers);
+  $("#hdot").style.background = pct>=70 ? "var(--pass)":"var(--fail)";
+  show("results");
+}
+
+function ring(pct){
+  const color = pct>=70 ? "#3fb950" : "#f85149";
+  return `<svg viewBox="0 0 36 36">
+    <path d="M18 2.5a15.5 15.5 0 1 1 0 31 15.5 15.5 0 0 1 0-31" fill="none" stroke="#2a3354" stroke-width="3"/>
+    <path d="M18 2.5a15.5 15.5 0 1 1 0 31 15.5 15.5 0 0 1 0-31" fill="none" stroke="${color}" stroke-width="3"
+      stroke-dasharray="${pct*0.974} 100" stroke-linecap="round"/>
+    <text x="18" y="20.5" text-anchor="middle" font-size="9" font-family="JetBrains Mono" fill="#e6edf3">${pct}%</text>
+  </svg>`;
+}
+
+function renderResults(a, questions, answers){
+  const passed = a.pct>=70;
+  const band=$("#statusband");
+  band.className="statusband "+(passed?"passed":"failed");
+  $("#scorering").innerHTML = ring(a.pct);
+  $("#resverdict").textContent = passed ? "Run passou" : "Run falhou";
+  $("#ressub").textContent = `${a.correct}/${a.total} corretas · linha de corte 70% · ${a.mode==="exam"?"modo prova":"modo aprendizado"}`;
+
+  $("#resstats").innerHTML = `
+    <div class="stat"><div class="k">Pontuação</div><div class="v" style="color:${passed?'var(--pass)':'var(--fail)'}">${a.pct}%</div></div>
+    <div class="stat"><div class="k">Acertos</div><div class="v">${a.correct}<span style="font-size:14px;color:var(--muted)">/${a.total}</span></div></div>
+    <div class="stat"><div class="k">Tempo</div><div class="v mono" style="font-size:20px">${fmtTime(a.elapsed)}</div></div>`;
+
+  const dd=$("#resdomains"); dd.innerHTML="";
+  for(const k in a.perDom){
+    const d=a.perDom[k], p=Math.round(d.c/d.t*100);
+    const el=document.createElement("div"); el.className="dombar";
+    el.innerHTML=`<div class="top"><span>${DOMAINS[k].label}</span><span class="pct">${d.c}/${d.t} · ${p}%</span></div>
+      <div class="track"><i style="width:${p}%;background:${p>=70?'var(--pass)':p>=50?'var(--warn)':'var(--fail)'}"></i></div>`;
+    dd.appendChild(el);
+  }
+
+  const rl=$("#reviewlist"); rl.innerHTML="";
+  questions.forEach((q,i)=>{
+    const right=arrEq(answers[i]||[], q.answer);
+    const item=document.createElement("div"); item.className="review-item";
+    const yours = (answers[i]&&answers[i].length) ? answers[i].map(x=>q.options[x]).join("; ") : "— em branco —";
+    const corr = q.answer.map(x=>q.options[x]).join("; ");
+    item.innerHTML=`
+      <div class="rhead">
+        <span class="sdot ${right?'ok':'no'}"></span>
+        <span class="qt"><b class="mono" style="color:var(--faint)">${q.id}</b> · ${q.question}</span>
+        <span class="chev">›</span>
+      </div>
+      <div class="review-body">
+        <div class="ln"><span class="lbl">Sua resposta</span><br>${yours}</div>
+        <div class="ln"><span class="lbl">Correta</span><br>${corr}</div>
+        <div class="ln" style="margin-top:10px">${q.explanation}</div>
+        ${q.doc?`<a href="${q.doc}" target="_blank" rel="noopener" style="font-size:13px">Documentação oficial ↗</a>`:""}
+      </div>`;
+    item.querySelector(".rhead").addEventListener("click",()=>item.classList.toggle("open"));
+    rl.appendChild(item);
+  });
+}
+$("#res-again").addEventListener("click",()=>{ $("#hdot").style.background="var(--accent)"; refreshCfg(); show("config"); });
+$("#res-dash").addEventListener("click",()=>{ renderDash(); show("dash"); });
+
+/* ========================= DASHBOARD ========================= */
+let trendChart=null, radarChart=null;
+function renderDash(){
+  updateSyncUI();
+  const list=Store.all();
+  $("#dashempty").style.display = list.length?"none":"block";
+  $("#dashcontent").style.display = list.length?"block":"none";
+  if(!list.length) return;
+
+  const pcts=list.map(a=>a.pct);
+  const best=Math.max(...pcts), avg=Math.round(pcts.reduce((x,y)=>x+y,0)/pcts.length), last=pcts[pcts.length-1];
+  $("#dashstats").innerHTML=`
+    <div class="stat"><div class="k">Runs</div><div class="v">${list.length}</div></div>
+    <div class="stat"><div class="k">Melhor</div><div class="v" style="color:var(--pass)">${best}%</div></div>
+    <div class="stat"><div class="k">Média</div><div class="v">${avg}%</div></div>
+    <div class="stat"><div class="k">Última</div><div class="v" style="color:${last>=70?'var(--pass)':'var(--fail)'}">${last}%</div></div>`;
+
+  // trend
+  const labels=list.map((a,i)=>`#${i+1}`);
+  if(trendChart) trendChart.destroy();
+  trendChart=new Chart($("#trendchart"),{
+    type:"line",
+    data:{labels,datasets:[{data:pcts,borderColor:"#7c8cff",backgroundColor:"rgba(124,140,255,.12)",fill:true,tension:.3,pointBackgroundColor:"#7c8cff",pointRadius:4}]},
+    options:chartOpts({yMax:100, suffix:"%"})
+  });
+
+  // per-domain average
+  const domAgg={};
+  Object.keys(DOMAINS).forEach(k=>domAgg[k]={c:0,t:0});
+  list.forEach(a=>{ for(const k in a.perDom){ domAgg[k].c+=a.perDom[k].c; domAgg[k].t+=a.perDom[k].t; } });
+  const domKeys=Object.keys(DOMAINS).filter(k=>domAgg[k].t>0);
+  const domPct=domKeys.map(k=>Math.round(domAgg[k].c/domAgg[k].t*100));
+  if(radarChart) radarChart.destroy();
+  radarChart=new Chart($("#radarchart"),{
+    type:"radar",
+    data:{labels:domKeys.map(k=>DOMAINS[k].label.split(" ")[0]),
+      datasets:[{data:domPct,borderColor:"#3fb950",backgroundColor:"rgba(63,185,80,.15)",pointBackgroundColor:"#3fb950"}]},
+    options:radarOpts()
+  });
+
+  // weak list (asc)
+  const weak=domKeys.map((k,i)=>({k,p:domPct[i]})).sort((a,b)=>a.p-b.p);
+  const wl=$("#weaklist"); wl.innerHTML="";
+  weak.forEach(w=>{
+    const el=document.createElement("div"); el.className="wrow";
+    el.innerHTML=`<span class="sdot" style="width:9px;height:9px;border-radius:50%;background:${w.p>=70?'var(--pass)':w.p>=50?'var(--warn)':'var(--fail)'}"></span>
+      <span>${DOMAINS[w.k].label}</span><span class="pct" style="color:${w.p>=70?'var(--pass)':w.p>=50?'var(--warn)':'var(--fail)'}">${w.p}%</span>`;
+    wl.appendChild(el);
+  });
+
+  // history table
+  const t=$("#histtable");
+  t.innerHTML=`<tr><th>#</th><th>Data</th><th>Modo</th><th>Nota</th><th>Tempo</th></tr>`+
+    list.map((a,i)=>{
+      const d=new Date(a.ts).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
+      const col=a.pct>=70?"var(--pass)":"var(--fail)";
+      return `<tr><td>${i+1}</td><td>${d}</td><td>${a.mode==="exam"?"prova":"aprend."}</td>
+        <td><span class="pill" style="background:${a.pct>=70?'rgba(63,185,80,.15)':'rgba(248,81,73,.15)'};color:${col}">${a.pct}%</span></td>
+        <td>${fmtTime(a.elapsed)}</td></tr>`;
+    }).reverse().join("");
+
+  if(!Store.localOK && !Store.cloudConfigured && !$("#previewwarn")){
+    $("#dashstats").insertAdjacentHTML("afterend",
+      `<p id="previewwarn" class="lead" style="margin-top:10px;font-size:12px;color:var(--warn)">⚠ Preview: o histórico não persiste aqui. Ao hospedar no GitHub Pages, ele será salvo no navegador entre sessões.</p>`);
+  }
+}
+$("#resetbtn").addEventListener("click",async ()=>{
+  if(confirm("Apagar todo o histórico de runs? Esta ação não pode ser desfeita.")){
+    await Store.clear(); renderDash(); toast("Histórico limpo");
+  }
+});
+
+function chartOpts({yMax,suffix}){return{
+  responsive:true, maintainAspectRatio:false,
+  plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.y+suffix}}},
+  scales:{
+    y:{min:0,max:yMax,ticks:{color:"#8b96a8",callback:v=>v+suffix},grid:{color:"#2a3354"}},
+    x:{ticks:{color:"#8b96a8"},grid:{color:"transparent"}}
+  }
+};}
+function radarOpts(){return{
+  responsive:true, maintainAspectRatio:false,
+  plugins:{legend:{display:false}},
+  scales:{r:{min:0,max:100,ticks:{display:false,stepSize:25},grid:{color:"#2a3354"},angleLines:{color:"#2a3354"},pointLabels:{color:"#8b96a8",font:{size:11}}}}
+};}
+
+/* ========================= SYNC / AUTH UI ========================= */
+function updateSyncUI(){
+  const card=$("#synccard"), body=$("#syncbody");
+  card.style.display="block";
+  if(!Store.cloudConfigured){
+    body.innerHTML=`<p class="lead" style="margin:0;font-size:13px">Histórico salvo só neste navegador. Para sincronizar entre dispositivos, configure o Supabase (URL + anon key no topo do arquivo).</p>`;
+    return;
+  }
+  if(Store.user){
+    body.innerHTML=`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <span class="sdot" style="width:9px;height:9px;border-radius:50%;background:var(--pass)"></span>
+      <span style="font-size:14px">Sincronizado como <b class="mono">${Store.user.email||"conta"}</b></span>
+      <span class="spacer" style="flex:1"></span>
+      <button class="ghost" id="signoutbtn" style="padding:8px 14px;font-size:13px">Sair</button></div>`;
+    $("#signoutbtn").addEventListener("click",async ()=>{ await Store.signOut(); toast("Sessão encerrada"); renderDash(); });
+  } else {
+    body.innerHTML=`<p class="lead" style="margin:0 0 12px;font-size:13px">Entre com seu e-mail para sincronizar o histórico entre dispositivos. Você recebe um link de acesso (sem senha).</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <input type="email" id="syncemail" placeholder="voce@email.com" style="flex:1;min-width:200px;background:var(--surface-2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:10px 12px;font-size:14px;font-family:Inter,sans-serif;width:auto">
+        <button class="cta" id="sendlinkbtn" style="width:auto;margin:0;padding:11px 18px">Enviar link</button>
+      </div>`;
+    $("#sendlinkbtn").addEventListener("click",async ()=>{
+      const email=$("#syncemail").value.trim();
+      if(!email||!email.includes("@")){ toast("Digite um e-mail válido"); return; }
+      const btn=$("#sendlinkbtn"); btn.disabled=true; btn.textContent="Enviando...";
+      try{ await Store.signIn(email); toast("Link enviado — confira seu e-mail"); }
+      catch(e){ console.error(e); toast("Falha ao enviar o link"); }
+      btn.disabled=false; btn.textContent="Enviar link";
+    });
+  }
+}
+
+/* ========================= INIT ========================= */
+buildDomainChips();
+refreshCfg();
+Store.setOnChange(()=>{ if($("#dash").classList.contains("show")) renderDash(); else updateSyncUI(); });
+Store.init().then(()=>{ updateSyncUI(); });
+</script>
+</body>
+</html>
